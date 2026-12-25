@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     ATTR_CARE_DONE,
     CARE_EVENT_TYPES,
+    CARE_WATER,
     DOMAIN,
 )
 from .plant_data import PlantConfigEntry
@@ -41,6 +42,7 @@ class PlantCareEvent(EventEntity):
 
     def __init__(self, entry: ConfigEntry, plant: Entity, care: str) -> None:
         self._plant = plant
+        self.care = care
         event_type = CARE_EVENT_TYPES[care]
         self._event_type = event_type
         self._attr_event_types = [event_type]
@@ -63,8 +65,14 @@ class PlantCareEvent(EventEntity):
         return dt_util.parse_datetime(self.state)
 
     @callback
-    def report(self, done: date | None = None) -> None:
+    def report(self, done: date | None = None, *, water_ml=None, feedback=None) -> None:
         """Record one care event, given on `done` or today."""
+        if (
+            self.care == CARE_WATER
+            and self._plant.reserve is not None
+            and done in (None, dt_util.now().date())
+        ):
+            self._plant.reserve.water(water_ml, feedback)
         if not self.enabled:
             return
         if done is None:

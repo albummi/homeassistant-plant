@@ -51,6 +51,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import ConductivityConverter
 
 from . import group as group
+from .adaptive import storage
 from .care import (
     MARKER_SEPARATOR,
     CareSettings,
@@ -286,6 +287,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: PlantConfigEntry) -> boo
     _LOGGER.debug("Setting up config entry %s: %s", entry.entry_id, entry)
 
     plant = PlantDevice(hass, entry)
+    plant.adaptive = entry.options.get("adaptive", {})
+    plant.reserve = None
     plant.care_settings = care_settings(entry.options)
     entry.runtime_data = PlantData(plant=plant)
 
@@ -597,6 +600,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     if is_summary_entry(entry):
         return
     _LOGGER.debug("Removing config entry %s permanently", entry.entry_id)
+    await storage(hass, entry).async_remove()
     ent_reg = er.async_get(hass)
     ir.async_delete_issue(hass, DOMAIN, _care_list_issue_id(entry))
     todo_entity_id = entry.options.get(FLOW_CARE_TODO)
@@ -1588,10 +1592,10 @@ class PlantDevice(RestoreEntity):
             open_items[care] = None
         return {"last_done": last_done, "open_items": open_items}
 
-    async def async_mark_cared(self, care: str, done: date) -> None:
+    async def async_mark_cared(self, care: str, done: date, **details) -> None:
         """Record care given on `done`, as the plant.mark_cared action asks."""
         if self.care_tasks is not None:
-            await self.care_tasks.async_mark_cared(care, done)
+            await self.care_tasks.async_mark_cared(care, done, **details)
             return
         if self.care_tasks_starting:
             # The open item could not be ticked off yet
@@ -1600,7 +1604,7 @@ class PlantDevice(RestoreEntity):
                 translation_key="care_tasks_starting",
                 translation_placeholders={"entity_id": self.entity_id},
             )
-        self.care_events[care].report(done)
+        self.care_events[care].report(done, **details)
 
     async def async_care_tasks_started(self, care_tasks: CareTasks) -> None:
         """Take the care tasks and hand over the care seen meanwhile."""

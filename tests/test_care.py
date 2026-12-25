@@ -4017,3 +4017,18 @@ class TestSharedListSyncs:
 
         # One read for "First", during which "Second" came in: one more read
         assert list(slow_list.reads.values()) == [2]
+
+
+async def test_adaptive_prediction_without_probe(hass, plant_config_data):
+    """Adaptive fork 2026-12-25: repeated checks share one task."""
+    todo_list = await _setup_todo_list(hass)
+    plant_config_data[FLOW_PLANT_INFO][FLOW_SENSOR_MOISTURE] = None
+    entry = await _setup_plant(
+        hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
+    )
+    tasks = entry.runtime_data.plant.care_tasks
+    now = dt_util.utcnow()
+    for _ in range(2):
+        await tasks.async_water_predicted(dt_util.now().date(), now, estimated=True)
+        await hass.async_block_till_done()
+    assert len(_own(todo_list)) == 1

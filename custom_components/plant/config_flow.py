@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import re
 import urllib.parse
 from typing import TYPE_CHECKING, Any
@@ -32,6 +33,7 @@ from homeassistant.helpers.selector import selector
 from homeassistant.util import slugify
 from homeassistant.util.unit_conversion import TemperatureConverter
 
+from .balance import MEDIA
 from .care import CareSettings, care_settings, missing_todo_features
 from .const import (
     ATTR_CARE,
@@ -841,11 +843,60 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         self.plant = self.config_entry.runtime_data.plant
         return self.async_show_menu(
             step_id="init",
-            menu_options=["plant_properties", "replace_sensor", "care_tasks"],
+            menu_options=[
+                "plant_properties",
+                "replace_sensor",
+                "care_tasks",
+                "adaptive",
+            ],
             description_placeholders={
                 "plant_name": self.config_entry.title,
                 "care_todo_list": self._care_todo_list_name(),
             },
+        )
+
+    async def async_step_adaptive(self, user_input=None):
+        """Configure the local water budget."""
+        old = self.config_entry.options.get("adaptive", {})
+        errors = {}
+        if user_input is not None:
+            for field in ("baseline", "litres", "capacity", "size", "growth"):
+                if not math.isfinite(user_input[field]):
+                    errors[field] = "invalid_number"
+            registry = er.async_get(self.hass)
+            for key in ("light_source", "vpd_source"):
+                if key in user_input:
+                    source = registry.async_get(user_input[key])
+                    if source and source.platform == DOMAIN:
+                        errors[key] = "plant_source"
+            if not errors:
+                return self.async_create_entry(
+                    title="", data={**self.config_entry.options, "adaptive": user_input}
+                )
+        schema = {}
+        for key, choices in (
+            ("mode", ["off", "sensor", "virtual", "hybrid"]),
+            ("medium", list(MEDIA)),
+        ):
+            schema[vol.Required(key, default=old.get(key, choices[0]))] = selector(
+                {"select": {"options": choices, "translation_key": key}}
+            )
+        for key, default, low, high in (
+            ("baseline", 50, 1, 10000),
+            ("litres", 2, 0.1, 500),
+            ("capacity", 0, 0, 1000),
+            ("size", 1, 0.1, 5),
+            ("growth", 1, 0.1, 2),
+        ):
+            schema[vol.Required(key, default=old.get(key, default))] = selector(
+                {"number": {"min": low, "max": high, "step": 0.1, "mode": "box"}}
+            )
+        for key in ("light_source", "vpd_source"):
+            schema[vol.Optional(key, description={"suggested_value": old.get(key)})] = (
+                selector({"entity": {"domain": "sensor"}})
+            )
+        return self.async_show_form(
+            step_id="adaptive", data_schema=vol.Schema(schema), errors=errors
         )
 
     def _care_todo_list_name(self) -> str:
@@ -1233,6 +1284,9 @@ async def update_plant_options(hass: HomeAssistant, entry: PlantConfigEntry) -> 
         return
 
     plant = entry.runtime_data.plant
+    if plant.adaptive != entry.options.get("adaptive", {}):
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+        return
     new_settings = care_settings(entry.options)
     old_modes = None if plant.care_tasks is None else plant.care_tasks.modes
     modes_changed = old_modes is not None and old_modes != plant.care_modes

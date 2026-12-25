@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from datetime import date
 from typing import TYPE_CHECKING
 
@@ -28,6 +29,10 @@ MARK_CARED_SCHEMA = cv.make_entity_service_schema(
     {
         vol.Required(ATTR_CARE_TYPE): vol.In(CARE_TYPES),
         vol.Optional(ATTR_DATE): cv.date,
+        vol.Optional("water_ml"): vol.All(
+            vol.Coerce(float), vol.Range(min=0.1, max=1000000)
+        ),
+        vol.Optional("feedback"): vol.In(["too_dry", "optimal", "still_wet"]),
     }
 )
 
@@ -53,8 +58,13 @@ async def _async_mark_cared(call: ServiceCall) -> None:
             translation_key="care_date_in_future",
             translation_placeholders={"date": done.isoformat()},
         )
+    details = {k: call.data[k] for k in ("water_ml", "feedback") if k in call.data}
+    if not math.isfinite(details.get("water_ml", 0)):
+        raise ServiceValidationError("Invalid water volume")
+    if details and call.data[ATTR_CARE_TYPE] != "water":
+        raise ServiceValidationError("Watering details require care=water")
     for plant in _targeted_plants(hass, call):
-        await plant.async_mark_cared(call.data[ATTR_CARE_TYPE], done)
+        await plant.async_mark_cared(call.data[ATTR_CARE_TYPE], done, **details)
 
 
 def _targeted_plants(hass: HomeAssistant, call: ServiceCall) -> list[PlantDevice]:
