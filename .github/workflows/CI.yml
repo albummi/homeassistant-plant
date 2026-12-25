@@ -24,6 +24,9 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -71,6 +74,9 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -112,6 +118,11 @@ jobs:
           HA_VERSION=$(.venv/bin/python -c "from homeassistant.const import __version__; print(__version__)")
           uv pip install --no-cache "pytest-homeassistant==${HA_VERSION}"
 
+      # Adaptive fork 2026-12-25. The legacy fixture imports recover_adapter.
+      - name: Match HA's Bluetooth test dependency
+        if: matrix.test-package != 'official'
+        run: uv pip install "$(grep '^habluetooth==' .venv/lib/python*/site-packages/homeassistant/package_constraints.txt)"
+
       - name: Show installed versions
         run: |
           .venv/bin/python -c "from homeassistant.const import __version__; print(f'Home Assistant version: {__version__}')"
@@ -138,6 +149,9 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       - name: Run hassfest
         uses: home-assistant/actions/hassfest@master
