@@ -235,6 +235,7 @@
         "title": "Select sensors",
         "description": "All sensors are optional. Sensors can also be added or changed later.",
         "data": {
+          "source_area": "Suggest room sensors (submit to review)",
           "source_device": "Fill sensors from device",
           "temperature_sensor": "Temperature sensor",
           "moisture_sensor": "Soil moisture sensor",
@@ -318,6 +319,7 @@
         "title": "Replace sensors",
         "description": "Replace external sensors for **{plant_name}**. Clear a field to remove that sensor.",
         "data": {
+          "source_area": "Suggest room sensors (submit to review)",
           "source_device": "Fill sensors from device",
           "temperature_sensor": "Temperature sensor",
           "moisture_sensor": "Soil moisture sensor",

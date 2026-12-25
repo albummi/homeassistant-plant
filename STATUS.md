@@ -1,0 +1,18 @@
+# Plant Monitor Adaptive
+
+## 2026-12-25 · Area suggestions
+
+Both sensor forms offer optional room suggestions for ambient temperature, humidity,
+light and CO₂. Manual assignments survive. Soil probes, hidden/disabled entities,
+plant outputs and ambiguous matches are excluded. Existing entries need no migration.
+
+To reproduce in HA, put one humidity sensor in an area. Pick that area under Add Plant
+→ Sensors and submit. Check the prefilled field, override it and submit again. Repeat
+under Configure → Replace sensor on a second plant. Add a second humidity sensor and
+verify an empty field stays empty. No live UI or hardware verification yet.
+
+Python 3.14, HA 2026.10.4. Initial pytest fixture failed with habluetooth 10.0.1.
+Used uv pip install habluetooth==7.1.2 per HA package_constraints.txt.
+- pytest -q --tb=short — 714 passed, 1 skipped.
+- black . --check --fast and ruff check . passed.
+- HACS, remote CI and independent review pending. Water budget tracked separately.

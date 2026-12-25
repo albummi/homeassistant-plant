@@ -235,6 +235,7 @@
         "title": "Sensoren auswählen",
         "description": "Alle Sensoren sind optional. Sensoren können auch später hinzugefügt oder geändert werden.",
         "data": {
+          "source_area": "Raumsensoren vorschlagen (zum Prüfen absenden)",
           "source_device": "Sensoren vom Gerät übernehmen",
           "temperature_sensor": "Temperatursensor",
           "moisture_sensor": "Bodenfeuchtesensor",
@@ -318,6 +319,7 @@
         "title": "Sensoren ersetzen",
         "description": "Externe Sensoren für **{plant_name}** ersetzen. Feld leeren, um den Sensor zu entfernen.",
         "data": {
+          "source_area": "Raumsensoren vorschlagen (zum Prüfen absenden)",
           "source_device": "Sensoren vom Gerät übernehmen",
           "temperature_sensor": "Temperatursensor",
           "moisture_sensor": "Bodenfeuchtesensor",

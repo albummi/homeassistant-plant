@@ -24,6 +24,7 @@ from homeassistant.data_entry_flow import UnknownHandler
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     config_validation as cv,
+    device_registry as dr,
     entity_registry as er,
 )
 from homeassistant.helpers.network import NoURLAvailableError, get_url
@@ -190,6 +191,38 @@ def _sensors_from_device(hass: HomeAssistant, device_id: str) -> dict[str, str]:
     return matched
 
 
+# Adaptive fork, 2026-12-25
+def _room_sensors(hass: HomeAssistant, area: str) -> dict[str, str]:
+    """Suggest only unambiguous ambient sources, never plant outputs."""
+    devices = dr.async_get(hass)
+    matches = {}
+    for item in er.async_get(hass).entities.values():
+        if (
+            item.domain != SENSOR_DOMAIN
+            or item.platform == DOMAIN
+            or item.disabled
+            or item.hidden_by
+            or _is_soil_sensor(item)
+        ):
+            continue
+        device = devices.async_get(item.device_id) if item.device_id else None
+        if (item.area_id or (device.area_id if device else None)) != area:
+            continue
+        for key, kind in SENSOR_SCHEMA_FIELDS:
+            if (
+                key
+                in (
+                    FLOW_SENSOR_TEMPERATURE,
+                    FLOW_SENSOR_HUMIDITY,
+                    FLOW_SENSOR_CO2,
+                    FLOW_SENSOR_ILLUMINANCE,
+                )
+                and (item.device_class or item.original_device_class) == kind
+            ):
+                matches.setdefault(key, []).append(item.entity_id)
+    return {key: ids[0] for key, ids in matches.items() if len(ids) == 1}
+
+
 def _merge_source_device(
     hass: HomeAssistant,
     user_input: dict[str, Any],
@@ -211,6 +244,13 @@ def _merge_source_device(
     as a normal submit.
     """
     device_id = user_input.get(FLOW_SENSOR_SOURCE_DEVICE)
+    area = user_input.get("source_area")
+    if area and area != shown.get("source_area"):
+        merged = dict(user_input)
+        for key, value in _room_sensors(hass, area).items():
+            if not merged.get(key):
+                merged[key] = value
+        return merged, filled
     if not device_id or device_id == shown.get(FLOW_SENSOR_SOURCE_DEVICE):
         return None
     # Earlier fills the user left untouched are still the picker's to replace.
@@ -233,6 +273,11 @@ def _build_sensor_schema(defaults: dict[str, Any] | None = None) -> dict:
     defaults = defaults or {}
     schema = {}
 
+    schema[
+        vol.Optional(
+            "source_area", description={"suggested_value": defaults.get("source_area")}
+        )
+    ] = selector({"area": {}})
     source_device = defaults.get(FLOW_SENSOR_SOURCE_DEVICE)
     if source_device:
         device_key = vol.Optional(
