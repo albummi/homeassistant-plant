@@ -118,9 +118,8 @@ jobs:
           HA_VERSION=$(.venv/bin/python -c "from homeassistant.const import __version__; print(__version__)")
           uv pip install --no-cache "pytest-homeassistant==${HA_VERSION}"
 
-      # Adaptive fork 2026-12-25. The legacy fixture imports recover_adapter.
+      # Adaptive fork 2026-12-25. The HA test fixture imports recover_adapter.
       - name: Match HA's Bluetooth test dependency
-        if: matrix.test-package != 'official'
         run: uv pip install "$(grep '^habluetooth==' .venv/lib/python*/site-packages/homeassistant/package_constraints.txt)"
 
       - name: Show installed versions
