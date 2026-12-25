@@ -15,5 +15,6 @@ Python 3.14, HA 2026.10.4. Initial pytest fixture failed with habluetooth 10.0.1
 Used uv pip install habluetooth==7.1.2 per HA package_constraints.txt.
 - pytest -q --tb=short — 714 passed, 1 skipped.
 - black . --check --fast and ruff check . passed.
+- HA 2026.12 requires registered areas. The test now creates Office in the HA registry before assigning entities.
 - Remote lint and hassfest passed. HA latest and beta had the same Bluetooth fixture error. Re-run all jobs using HA package constraints.
 - HACS failed on missing repository topics. Setting home-assistant, hacs and plants returned HTTP 403. Independent review pending.
