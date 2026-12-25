@@ -15,7 +15,8 @@ Python 3.14, HA 2026.10.4. Initial pytest fixture failed with habluetooth 10.0.1
 Used uv pip install habluetooth==7.1.2 per HA package_constraints.txt.
 - pytest -q --tb=short — 714 passed, 1 skipped.
 - black . --check --fast and ruff check . passed.
-- HACS, remote CI and independent review pending. Water budget tracked separately.
+- Remote lint and hassfest passed. HA latest and beta had the same Bluetooth fixture error. Re-run all jobs using HA package constraints.
+- HACS failed on missing repository topics. Setting home-assistant, hacs and plants returned HTTP 403. Independent review pending.
 
 ## 2026-12-25 · Local water budget
 
@@ -43,7 +44,3 @@ commit once. No merge or release performed.
 - Final local pytest -q -rs --tb=short on the corrected code: 722 passed,
   1 skipped (tests/test_entity_id_change.py:41 requires HA 2026.11+).
   black . --check --fast and ruff check . passed. git diff --check clean.
-- GitHub reported zero check runs for PR #1. Local HACS Action Docker validation
-  (category integration, ignore brands) failed to reach api.github.com directly
-  and failed TLS verification with the proxy. No successful HACS result claimed.
-  Confirm remote CI/HACS against the exact PR head before approval.
