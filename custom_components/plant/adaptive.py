@@ -4,6 +4,7 @@ from dataclasses import asdict
 from datetime import timedelta
 
 from homeassistant.components.sensor import SensorEntity
+from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.event import (
     async_track_state_change_event,
@@ -88,6 +89,12 @@ class Reserve(SensorEntity):
         density, self.threshold, _ = MEDIA[self.cfg["medium"]]
         self.capacity = self.cfg["litres"] * (self.cfg["capacity"] or density)
         self.b = Budget()
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Subscriptions use external sources and storage uses entry_id."""
+        if (parent := getattr(super(), "async_entity_id_changed", None)) is not None:
+            parent(old_entity_id)
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()

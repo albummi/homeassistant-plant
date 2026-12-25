@@ -19,6 +19,7 @@ from custom_components.plant.number import PlantMinMax
 
 from .common import set_sensor_state
 from .ha_common import MockConfigEntry
+from .test_budget import CFG
 
 # HA 2026.11+: whether an entity_id change still removes and re-adds the entity.
 _requires_readd = getattr(entity_helper, "_entity_class_requires_readd", None)
@@ -50,7 +51,11 @@ async def test_entity_id_changed_runs_on_every_plant_entity(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """Plant's hooks work on HA versions whose Entity does not define one."""
+    # Adaptive fork 2026-12-25: include optional entities in hook coverage.
+    hass.config_entries.async_update_entry(init_integration, options={"adaptive": CFG})
+    await hass.async_block_till_done()
     plant = init_integration.runtime_data.plant
+    assert plant.reserve is not None
     entities = [plant] + [
         entity
         for entity in vars(plant).values()
