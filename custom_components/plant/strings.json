@@ -278,6 +278,9 @@
     },
     "abort": {
       "already_configured": "The plant summary is already set up."
+    },
+    "error": {
+      "plant_source": "Select an external sensor"
     }
   },
   "options": {

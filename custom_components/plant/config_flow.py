@@ -162,7 +162,7 @@ def _sensors_from_device(hass: HomeAssistant, device_id: str) -> dict[str, str]:
     registry = er.async_get(hass)
     candidates: dict[str, list[er.RegistryEntry]] = {}
     for entry in er.async_entries_for_device(registry, device_id):
-        if entry.domain != SENSOR_DOMAIN:
+        if entry.domain != SENSOR_DOMAIN or entry.platform == DOMAIN or entry.disabled:
             continue
         device_class = entry.device_class or entry.original_device_class
         if device_class is None:
@@ -247,26 +247,33 @@ def _merge_source_device(
     """
     device_id = user_input.get(FLOW_SENSOR_SOURCE_DEVICE)
     area = user_input.get("source_area")
-    if area and area != shown.get("source_area"):
-        merged = dict(user_input)
-        for key, value in _room_sensors(hass, area).items():
-            if not merged.get(key):
-                merged[key] = value
-        return merged, filled
-    if not device_id or device_id == shown.get(FLOW_SENSOR_SOURCE_DEVICE):
+    room_changed = bool(area and area != shown.get("source_area"))
+    device_changed = bool(
+        device_id and device_id != shown.get(FLOW_SENSOR_SOURCE_DEVICE)
+    )
+    if not room_changed and not device_changed:
         return None
-    # Earlier fills the user left untouched are still the picker's to replace.
-    fills = {
-        key: entity_id
-        for key, entity_id in filled.items()
-        if user_input.get(key) == entity_id
-    }
     merged = dict(user_input)
-    for key, entity_id in _sensors_from_device(hass, device_id).items():
-        submitted = user_input.get(key)
-        if not submitted or submitted == fills.get(key):
-            merged[key] = entity_id
-            fills[key] = entity_id
+    fills = {
+        key: value for key, value in filled.items() if user_input.get(key) == value
+    }
+    # Replacing a room must not silently keep its old automatic suggestions.
+    if room_changed:
+        for key in list(fills):
+            if key in (
+                FLOW_SENSOR_HUMIDITY,
+                FLOW_SENSOR_TEMPERATURE,
+                FLOW_SENSOR_CO2,
+                FLOW_SENSOR_ILLUMINANCE,
+            ):
+                merged.pop(key)
+                fills.pop(key)
+    suggestions = _room_sensors(hass, area) if room_changed else {}
+    if device_changed:
+        suggestions.update(_sensors_from_device(hass, device_id))
+    for key, value in suggestions.items():
+        if not merged.get(key) or merged[key] == fills.get(key):
+            merged[key] = fills[key] = value
     return merged, fills
 
 
@@ -459,6 +466,20 @@ class PlantConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Handle sensor selection step."""
         if user_input is not None:
             _LOGGER.debug("User Input (sensors) %s", user_input)
+            registry = er.async_get(self.hass)
+            invalid = {
+                key: "plant_source"
+                for key, _ in SENSOR_SCHEMA_FIELDS
+                if user_input.get(key)
+                and (item := registry.async_get(user_input[key]))
+                and item.platform == DOMAIN
+            }
+            if invalid:
+                return self.async_show_form(
+                    step_id="sensors",
+                    data_schema=vol.Schema(_build_sensor_schema(user_input)),
+                    errors=invalid,
+                )
             prefilled = _merge_source_device(
                 self.hass,
                 user_input,
@@ -1047,6 +1068,21 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
     ) -> ConfigFlowResult:
         """Handle sensor replacement."""
         if user_input is not None:
+            registry = er.async_get(self.hass)
+            invalid = {
+                key: "plant_source"
+                for key, _ in SENSOR_SCHEMA_FIELDS
+                if user_input.get(key)
+                and (item := registry.async_get(user_input[key]))
+                and item.platform == DOMAIN
+            }
+            if invalid:
+                return self.async_show_form(
+                    step_id="replace_sensor",
+                    data_schema=vol.Schema(_build_sensor_schema(user_input)),
+                    errors=invalid,
+                    description_placeholders={"plant_name": self.config_entry.title},
+                )
             prefilled = _merge_source_device(
                 self.hass,
                 user_input,

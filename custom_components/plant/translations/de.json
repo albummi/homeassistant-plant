@@ -278,6 +278,9 @@
     },
     "abort": {
       "already_configured": "Die Pflanzenübersicht ist bereits eingerichtet."
+    },
+    "error": {
+      "plant_source": "Externen Sensor wählen"
     }
   },
   "options": {
