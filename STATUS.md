@@ -20,3 +20,4 @@ Used uv pip install habluetooth==7.1.2 per HA package_constraints.txt.
 - 2026-12-26 recheck: topics restored. All six GitHub checks including HACS passed on aba11c7 (PR 1) and 316def4 (PR 2).
 - Review found stale room suggestions after switching areas and potential plant output loops. Replaced automatic fills, retained manual edits and rejected plant entities in both forms.
 - pytest tests/test_config_flow.py tests/test_room.py -q --tb=short passed 63 tests on HA 2026.10.4. Setup and options tests exercise device area inheritance, switching, overrides and loop rejection. Independent review remains required.
+- Full PR 1 run on 0d19de2 with pytest -q -rs --tb=short: 716 passed, 1 skipped (HA 2026.11+). gh pr checks 1 confirmed HACS, lint, hassfest and all three HA jobs passed.
