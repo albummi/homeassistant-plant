@@ -370,7 +370,14 @@
           "size": "Pflanzengröße (Faktor)",
           "growth": "Saison (Faktor)",
           "light_source": "Licht (lx, PPFD oder DLI)",
-          "vpd_source": "VPD (kPa)"
+          "vpd_source": "VPD (kPa)",
+          "tank_ml": "Tankvolumen bei LECA oder Tank (ml, 0 = Standard)",
+          "dead_ml": "Nicht nutzbares Restvolumen (ml)",
+          "check_percent": "Prüfschwelle in % (0 = Standard)",
+          "learn_min": "Minimaler Lernfaktor",
+          "learn_max": "Maximaler Lernfaktor",
+          "trend_reference": "Erwarteter Abfall in Prozentpunkten je 6 h",
+          "automatic_season": "Saison automatisch nach Breitengrad anpassen"
         }
       }
     },
@@ -380,7 +387,8 @@
       "todo_list_missing": "Diese To-do-Liste existiert nicht.",
       "todo_list_unsupported": "Diese To-do-Liste kann keine Pflegeeinträge aufnehmen; es fehlt: {missing}.",
       "plant_source": "Externen Sensor wählen",
-      "invalid_number": "Ungültige Zahl"
+      "invalid_number": "Ungültige Zahl",
+      "tank_capacity": "Restvolumen muss kleiner als der Tank sein"
     }
   },
   "services": {

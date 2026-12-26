@@ -370,7 +370,14 @@
           "size": "Plant size multiplier",
           "growth": "Season multiplier",
           "light_source": "Light (lx, PPFD or DLI)",
-          "vpd_source": "VPD (kPa)"
+          "vpd_source": "VPD (kPa)",
+          "tank_ml": "LECA or reservoir tank capacity (ml, 0 = default)",
+          "dead_ml": "Inaccessible water (ml)",
+          "check_percent": "Check threshold % (0 = default)",
+          "learn_min": "Minimum learning factor",
+          "learn_max": "Maximum learning factor",
+          "trend_reference": "Expected drop in percentage points per 6 h",
+          "automatic_season": "Adjust season automatically by latitude"
         }
       }
     },
@@ -380,7 +387,8 @@
       "todo_list_missing": "This to-do list does not exist.",
       "todo_list_unsupported": "This to-do list cannot hold care items; it lacks: {missing}.",
       "plant_source": "Select an external sensor",
-      "invalid_number": "Invalid number"
+      "invalid_number": "Invalid number",
+      "tank_capacity": "Dead volume must be smaller than tank capacity"
     }
   },
   "services": {

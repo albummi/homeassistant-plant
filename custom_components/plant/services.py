@@ -64,7 +64,12 @@ async def _async_mark_cared(call: ServiceCall) -> None:
     if details and call.data[ATTR_CARE_TYPE] != "water":
         raise ServiceValidationError("Watering details require care=water")
     for plant in _targeted_plants(hass, call):
-        await plant.async_mark_cared(call.data[ATTR_CARE_TYPE], done, **details)
+        if call.data[ATTR_CARE_TYPE] == "water" and plant.reserve is not None:
+            await plant.async_mark_cared(
+                call.data[ATTR_CARE_TYPE], done, explicit=True, **details
+            )
+        else:
+            await plant.async_mark_cared(call.data[ATTR_CARE_TYPE], done, **details)
 
 
 def _targeted_plants(hass: HomeAssistant, call: ServiceCall) -> list[PlantDevice]:

@@ -33,7 +33,7 @@ from homeassistant.helpers.selector import selector
 from homeassistant.util import slugify
 from homeassistant.util.unit_conversion import TemperatureConverter
 
-from .balance import MEDIA
+from .balance import MEDIA, water_space
 from .care import CareSettings, care_settings, missing_todo_features
 from .const import (
     ATTR_CARE,
@@ -881,9 +881,25 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         old = self.config_entry.options.get("adaptive", {})
         errors = {}
         if user_input is not None:
-            for field in ("baseline", "litres", "capacity", "size", "growth"):
-                if not math.isfinite(user_input[field]):
+            for field in (
+                "baseline",
+                "litres",
+                "capacity",
+                "size",
+                "growth",
+                "tank_ml",
+                "dead_ml",
+                "check_percent",
+                "learn_min",
+                "learn_max",
+                "trend_reference",
+            ):
+                if not math.isfinite(user_input.get(field, 0)):
                     errors[field] = "invalid_number"
+            try:
+                water_space(user_input)
+            except ValueError:
+                errors["dead_ml"] = "tank_capacity"
             registry = er.async_get(self.hass)
             for key in ("light_source", "vpd_source"):
                 if key in user_input:
@@ -908,10 +924,19 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             ("capacity", 0, 0, 1000),
             ("size", 1, 0.1, 5),
             ("growth", 1, 0.1, 2),
+            ("tank_ml", 0, 0, 1000000),
+            ("dead_ml", 0, 0, 1000000),
+            ("check_percent", 0, 0, 95),
+            ("learn_min", 0.5, 0.1, 1),
+            ("learn_max", 2, 1, 3),
+            ("trend_reference", 4, 1, 12),
         ):
             schema[vol.Required(key, default=old.get(key, default))] = selector(
                 {"number": {"min": low, "max": high, "step": 0.1, "mode": "box"}}
             )
+        schema[
+            vol.Required("automatic_season", default=old.get("automatic_season", False))
+        ] = cv.boolean
         for key in ("light_source", "vpd_source"):
             schema[vol.Optional(key, description={"suggested_value": old.get(key)})] = (
                 selector({"entity": {"domain": "sensor"}})

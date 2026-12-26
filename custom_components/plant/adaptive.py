@@ -13,7 +13,7 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .balance import MEDIA, Budget, demand, valid
+from .balance import Budget, demand, seasonal_factor, valid, water_space
 from .const import (
     DEFAULT_LUX_TO_PPFD,
     DOMAIN,
@@ -86,8 +86,7 @@ class Reserve(SensorEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, plant.unique_id)}, name=plant.name
         )
-        density, self.threshold, _ = MEDIA[self.cfg["medium"]]
-        self.capacity = self.cfg["litres"] * (self.cfg["capacity"] or density)
+        self.capacity, self.dead, self.threshold = water_space(self.cfg)
         self.b = Budget()
 
     @callback
@@ -100,8 +99,49 @@ class Reserve(SensorEntity):
         await super().async_added_to_hass()
         self.store = storage(self.hass, self.entry)
         saved = await self.store.async_load()
-        if saved and saved.get("profile") == self.profile:
-            self.b = Budget(**saved["budget"])
+        if isinstance(saved, dict) and saved.get("profile") == self.profile:
+            try:
+                restored = Budget(**saved["budget"])
+                if (
+                    all(
+                        value is None
+                        or isinstance(value, bool)
+                        or valid(value, 0, 1e12)
+                        for value in asdict(restored).values()
+                    )
+                    and (
+                        restored.reserve is None
+                        or valid(restored.reserve, 0, self.capacity)
+                    )
+                    and all(
+                        type(flag) is bool
+                        for flag in (
+                            restored.uncertain,
+                            restored.calibrated,
+                            restored.full_start,
+                        )
+                    )
+                    and all(
+                        x is None or valid(x, 0.000001, 1e7)
+                        for x in (restored.rate, restored.average)
+                    )
+                    and valid(restored.last, 0, dt_util.utcnow().timestamp())
+                    and valid(restored.factor, 0.1, 3)
+                    and valid(restored.watered, 0, dt_util.utcnow().timestamp())
+                    and valid(restored.used, 0, 1e12)
+                    and valid(restored.since, 0, 1e12)
+                    and valid(restored.samples, 0, 1e9)
+                ):
+                    self.b = restored
+            except (TypeError, KeyError, ValueError):
+                self.b = Budget()
+        self.b.lower = self.cfg.get("learn_min", 0.5)
+        self.b.upper = self.cfg.get("learn_max", 2)
+        self.b.reference = self.cfg.get("trend_reference", 4)
+        self.b.adjust(1)
+        # Discard partial learning windows on reload or sensor replacement.
+        self.b.anchor = None
+        self.probe = None
         self.plant.reserve = self
         moisture = self.entry.data[FLOW_PLANT_INFO].get(FLOW_SENSOR_MOISTURE)
         if moisture:
@@ -153,9 +193,27 @@ class Reserve(SensorEntity):
         if light is None:
             light = get(FLOW_SENSOR_ILLUMINANCE, "light")
         rate = demand(self.cfg, temp, humidity, light, get("vpd_source", "vpd"))
+        season = seasonal_factor(
+            dt_util.as_local(now).date(),
+            self.hass.config.latitude,
+            self.cfg.get("automatic_season", False),
+        )
+        if rate is not None:
+            rate *= season
         b = self.b
+        if self.probe != info.get(FLOW_SENSOR_MOISTURE):
+            self.probe = info.get(FLOW_SENSOR_MOISTURE)
+            b.anchor = None
         mode = self.cfg["mode"]
-        b.advance(now.timestamp(), rate, moisture if mode == "hybrid" else None)
+        b.advance(
+            now.timestamp(),
+            rate,
+            (
+                moisture
+                if mode == "hybrid" and self.cfg["medium"] not in ("leca", "reservoir")
+                else None
+            ),
+        )
         level = None if b.reserve is None else 100 * b.reserve / self.capacity
         self._attr_native_value = None if level is None else round(level)
         source = "estimate"
@@ -183,6 +241,16 @@ class Reserve(SensorEntity):
         )
         self._attr_extra_state_attributes = {
             "source": source,
+            "season_factor": round(season, 3),
+            "learning_factor": round(b.factor, 3),
+            "usable_capacity_ml": round(self.capacity),
+            "check_percent": round(100 * self.threshold, 1),
+            "uncertain": b.uncertain,
+            "estimated_tank_ml": (
+                round(self.dead + b.reserve)
+                if b.reserve is not None and self.cfg["medium"] in ("leca", "reservoir")
+                else None
+            ),
             "reserve_source": "estimate",
             "mode": mode,
             "check": status,
