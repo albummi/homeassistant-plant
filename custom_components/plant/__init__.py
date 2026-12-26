@@ -944,6 +944,8 @@ class PlantDevice(RestoreEntity):
                 self.care_tasks.todo_entity_id if self.care_tasks is not None else None
             ),
         }
+        if self.reserve is not None:
+            attributes["estimated_reserve_entity"] = self.reserve.entity_id
         for field, value in self.care.items():
             attributes[f"{ATTR_CARE_PREFIX}{field}"] = value
         return attributes
