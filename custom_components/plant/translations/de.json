@@ -235,6 +235,7 @@
         "title": "Sensoren auswählen",
         "description": "Alle Sensoren sind optional. Sensoren können auch später hinzugefügt oder geändert werden.",
         "data": {
+          "source_area": "Raumsensoren vorschlagen (zum Prüfen absenden)",
           "source_device": "Sensoren vom Gerät übernehmen",
           "temperature_sensor": "Temperatursensor",
           "moisture_sensor": "Bodenfeuchtesensor",
@@ -274,6 +275,9 @@
     },
     "abort": {
       "already_configured": "Die Pflanzenübersicht ist bereits eingerichtet."
+    },
+    "error": {
+      "plant_source": "Externen Sensor wählen"
     }
   },
   "options": {
@@ -318,6 +322,7 @@
         "title": "Sensoren ersetzen",
         "description": "Externe Sensoren für **{plant_name}** ersetzen. Feld leeren, um den Sensor zu entfernen.",
         "data": {
+          "source_area": "Raumsensoren vorschlagen (zum Prüfen absenden)",
           "source_device": "Sensoren vom Gerät übernehmen",
           "temperature_sensor": "Temperatursensor",
           "moisture_sensor": "Bodenfeuchtesensor",
@@ -354,7 +359,8 @@
       "todo_list_not_created": "Die To-do-Liste konnte nicht angelegt werden.",
       "todo_list_pick_or_create": "Wähle eine vorhandene Liste oder gib einen Namen für eine neue ein, nicht beides.",
       "todo_list_missing": "Diese To-do-Liste existiert nicht.",
-      "todo_list_unsupported": "Diese To-do-Liste kann keine Pflegeeinträge aufnehmen; es fehlt: {missing}."
+      "todo_list_unsupported": "Diese To-do-Liste kann keine Pflegeeinträge aufnehmen; es fehlt: {missing}.",
+      "plant_source": "Externen Sensor wählen"
     }
   },
   "services": {
