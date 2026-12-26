@@ -567,3 +567,7 @@ If you find this integration useful, consider buying me a coffee:
 <a href="https://www.buymeacoffee.com/olatho" target="_blank">
 <img src="https://user-images.githubusercontent.com/203184/184674974-db7b9e53-8c5a-40a0-bf71-c01311b36b0a.png" style="height: 50px !important;">
 </a>
+
+## Adaptive fork · 2026-12-25
+
+[Install, configure and verify the optional water budget](docs/adaptive.md).

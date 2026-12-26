@@ -10,6 +10,7 @@ from homeassistant.const import ATTR_ENTITY_PICTURE, ATTR_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import (
+    area_registry as ar,
     device_registry as dr,
     entity_registry as er,
 )
@@ -369,6 +370,29 @@ class TestConfigFlowSourceDevice:
         )
         assert result["step_id"] == "sensors"
         return result
+
+    async def test_room_setup_and_switch(self, hass, mock_no_openplantbook):
+        """Adaptive fork 2026-12-26: shared ambient sensor and room switch."""
+        room = ar.async_get(hass).async_create("Office")
+        empty = ar.async_get(hass).async_create("Hall")
+        device = _register_sensor_device(hass, "ambient", ["humidity", "temperature"])
+        dr.async_get(hass).async_update_device(device, area_id=room.id)
+        form = await self._goto_sensors(hass)
+        submit = hass.config_entries.flow.async_configure
+        form = await submit(form["flow_id"], {"source_area": room.id})
+        suggested = _suggested_values(form["data_schema"])
+        assert suggested[FLOW_SENSOR_HUMIDITY] == "sensor.ambient_0_humidity"
+        form = await submit(
+            form["flow_id"],
+            {
+                "source_area": empty.id,
+                FLOW_SENSOR_HUMIDITY: suggested[FLOW_SENSOR_HUMIDITY],
+                FLOW_SENSOR_TEMPERATURE: "sensor.manual",
+            },
+        )
+        values = _suggested_values(form["data_schema"])
+        assert not values.get(FLOW_SENSOR_HUMIDITY)
+        assert values[FLOW_SENSOR_TEMPERATURE] == "sensor.manual"
 
     async def test_source_device_prefills_matching_sensors(
         self,
@@ -1730,6 +1754,33 @@ class TestOptionsFlow:
 
         # Verify the sensor was replaced
         assert plant.sensor_temperature.external_sensor == "sensor.new_temperature"
+
+    async def test_room_options(self, hass, init_integration):
+        room = ar.async_get(hass).async_create("Office")
+        device = _register_sensor_device(hass, "ambient", ["humidity"])
+        dr.async_get(hass).async_update_device(device, area_id=room.id)
+        flow = hass.config_entries.options
+        menu = await flow.async_init(init_integration.entry_id)
+        fid = menu["flow_id"]
+        await flow.async_configure(fid, {"next_step_id": "replace_sensor"})
+        loop = init_integration.runtime_data.plant.sensor_humidity.entity_id
+        form = await flow.async_configure(fid, {FLOW_SENSOR_HUMIDITY: loop})
+        assert form["errors"][FLOW_SENSOR_HUMIDITY] == "plant_source"
+        form = await flow.async_configure(fid, {"source_area": room.id})
+        values = _suggested_values(form["data_schema"])
+        assert values[FLOW_SENSOR_HUMIDITY] == "sensor.ambient_0_humidity"
+        result = await flow.async_configure(
+            fid,
+            {
+                "source_area": room.id,
+                FLOW_SENSOR_HUMIDITY: values[FLOW_SENSOR_HUMIDITY],
+            },
+        )
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        assert (
+            init_integration.data[FLOW_PLANT_INFO][FLOW_SENSOR_HUMIDITY]
+            == values[FLOW_SENSOR_HUMIDITY]
+        )
 
     async def test_options_flow_replace_sensor_from_source_device(
         self,

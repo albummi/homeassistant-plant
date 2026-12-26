@@ -22,9 +22,9 @@
   "dependencies": [
     "http"
   ],
-  "documentation": "https://github.com/Olen/homeassistant-plant/",
+  "documentation": "https://github.com/albummi/homeassistant-plant/",
   "integration_type": "device",
   "issue_tracker": "https://github.com/Olen/homeassistant-plant/issues",
   "requirements": [],
-  "version": "2026.12.2"
+  "version": "2026.12.3b1"
 }

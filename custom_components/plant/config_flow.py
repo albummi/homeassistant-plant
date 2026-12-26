@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import re
 import urllib.parse
 from typing import TYPE_CHECKING, Any
@@ -24,6 +25,7 @@ from homeassistant.data_entry_flow import UnknownHandler
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     config_validation as cv,
+    device_registry as dr,
     entity_registry as er,
 )
 from homeassistant.helpers.network import NoURLAvailableError, get_url
@@ -31,6 +33,7 @@ from homeassistant.helpers.selector import selector
 from homeassistant.util import slugify
 from homeassistant.util.unit_conversion import TemperatureConverter
 
+from .balance import MEDIA, water_space
 from .care import CareSettings, care_settings, missing_todo_features
 from .const import (
     ATTR_CARE,
@@ -159,7 +162,7 @@ def _sensors_from_device(hass: HomeAssistant, device_id: str) -> dict[str, str]:
     registry = er.async_get(hass)
     candidates: dict[str, list[er.RegistryEntry]] = {}
     for entry in er.async_entries_for_device(registry, device_id):
-        if entry.domain != SENSOR_DOMAIN:
+        if entry.domain != SENSOR_DOMAIN or entry.platform == DOMAIN or entry.disabled:
             continue
         device_class = entry.device_class or entry.original_device_class
         if device_class is None:
@@ -190,6 +193,38 @@ def _sensors_from_device(hass: HomeAssistant, device_id: str) -> dict[str, str]:
     return matched
 
 
+# Adaptive fork, 2026-12-25
+def _room_sensors(hass: HomeAssistant, area: str) -> dict[str, str]:
+    """Suggest only unambiguous ambient sources, never plant outputs."""
+    devices = dr.async_get(hass)
+    matches = {}
+    for item in er.async_get(hass).entities.values():
+        if (
+            item.domain != SENSOR_DOMAIN
+            or item.platform == DOMAIN
+            or item.disabled
+            or item.hidden_by
+            or _is_soil_sensor(item)
+        ):
+            continue
+        device = devices.async_get(item.device_id) if item.device_id else None
+        if (item.area_id or (device.area_id if device else None)) != area:
+            continue
+        for key, kind in SENSOR_SCHEMA_FIELDS:
+            if (
+                key
+                in (
+                    FLOW_SENSOR_TEMPERATURE,
+                    FLOW_SENSOR_HUMIDITY,
+                    FLOW_SENSOR_CO2,
+                    FLOW_SENSOR_ILLUMINANCE,
+                )
+                and (item.device_class or item.original_device_class) == kind
+            ):
+                matches.setdefault(key, []).append(item.entity_id)
+    return {key: ids[0] for key, ids in matches.items() if len(ids) == 1}
+
+
 def _merge_source_device(
     hass: HomeAssistant,
     user_input: dict[str, Any],
@@ -211,20 +246,34 @@ def _merge_source_device(
     as a normal submit.
     """
     device_id = user_input.get(FLOW_SENSOR_SOURCE_DEVICE)
-    if not device_id or device_id == shown.get(FLOW_SENSOR_SOURCE_DEVICE):
+    area = user_input.get("source_area")
+    room_changed = bool(area and area != shown.get("source_area"))
+    device_changed = bool(
+        device_id and device_id != shown.get(FLOW_SENSOR_SOURCE_DEVICE)
+    )
+    if not room_changed and not device_changed:
         return None
-    # Earlier fills the user left untouched are still the picker's to replace.
-    fills = {
-        key: entity_id
-        for key, entity_id in filled.items()
-        if user_input.get(key) == entity_id
-    }
     merged = dict(user_input)
-    for key, entity_id in _sensors_from_device(hass, device_id).items():
-        submitted = user_input.get(key)
-        if not submitted or submitted == fills.get(key):
-            merged[key] = entity_id
-            fills[key] = entity_id
+    fills = {
+        key: value for key, value in filled.items() if user_input.get(key) == value
+    }
+    # Replacing a room must not silently keep its old automatic suggestions.
+    if room_changed:
+        for key in list(fills):
+            if key in (
+                FLOW_SENSOR_HUMIDITY,
+                FLOW_SENSOR_TEMPERATURE,
+                FLOW_SENSOR_CO2,
+                FLOW_SENSOR_ILLUMINANCE,
+            ):
+                merged.pop(key)
+                fills.pop(key)
+    suggestions = _room_sensors(hass, area) if room_changed else {}
+    if device_changed:
+        suggestions.update(_sensors_from_device(hass, device_id))
+    for key, value in suggestions.items():
+        if not merged.get(key) or merged[key] == fills.get(key):
+            merged[key] = fills[key] = value
     return merged, fills
 
 
@@ -233,6 +282,11 @@ def _build_sensor_schema(defaults: dict[str, Any] | None = None) -> dict:
     defaults = defaults or {}
     schema = {}
 
+    schema[
+        vol.Optional(
+            "source_area", description={"suggested_value": defaults.get("source_area")}
+        )
+    ] = selector({"area": {}})
     source_device = defaults.get(FLOW_SENSOR_SOURCE_DEVICE)
     if source_device:
         device_key = vol.Optional(
@@ -412,6 +466,20 @@ class PlantConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Handle sensor selection step."""
         if user_input is not None:
             _LOGGER.debug("User Input (sensors) %s", user_input)
+            registry = er.async_get(self.hass)
+            invalid = {
+                key: "plant_source"
+                for key, _ in SENSOR_SCHEMA_FIELDS
+                if user_input.get(key)
+                and (item := registry.async_get(user_input[key]))
+                and item.platform == DOMAIN
+            }
+            if invalid:
+                return self.async_show_form(
+                    step_id="sensors",
+                    data_schema=vol.Schema(_build_sensor_schema(user_input)),
+                    errors=invalid,
+                )
             prefilled = _merge_source_device(
                 self.hass,
                 user_input,
@@ -796,11 +864,85 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         self.plant = self.config_entry.runtime_data.plant
         return self.async_show_menu(
             step_id="init",
-            menu_options=["plant_properties", "replace_sensor", "care_tasks"],
+            menu_options=[
+                "plant_properties",
+                "replace_sensor",
+                "care_tasks",
+                "adaptive",
+            ],
             description_placeholders={
                 "plant_name": self.config_entry.title,
                 "care_todo_list": self._care_todo_list_name(),
             },
+        )
+
+    async def async_step_adaptive(self, user_input=None):
+        """Configure the local water budget."""
+        old = self.config_entry.options.get("adaptive", {})
+        errors = {}
+        if user_input is not None:
+            for field in (
+                "baseline",
+                "litres",
+                "capacity",
+                "size",
+                "growth",
+                "tank_ml",
+                "dead_ml",
+                "check_percent",
+                "learn_min",
+                "learn_max",
+                "trend_reference",
+            ):
+                if not math.isfinite(user_input.get(field, 0)):
+                    errors[field] = "invalid_number"
+            try:
+                water_space(user_input)
+            except ValueError:
+                errors["dead_ml"] = "tank_capacity"
+            registry = er.async_get(self.hass)
+            for key in ("light_source", "vpd_source"):
+                if key in user_input:
+                    source = registry.async_get(user_input[key])
+                    if source and source.platform == DOMAIN:
+                        errors[key] = "plant_source"
+            if not errors:
+                return self.async_create_entry(
+                    title="", data={**self.config_entry.options, "adaptive": user_input}
+                )
+        schema = {}
+        for key, choices in (
+            ("mode", ["off", "sensor", "virtual", "hybrid"]),
+            ("medium", list(MEDIA)),
+        ):
+            schema[vol.Required(key, default=old.get(key, choices[0]))] = selector(
+                {"select": {"options": choices, "translation_key": key}}
+            )
+        for key, default, low, high in (
+            ("baseline", 50, 1, 10000),
+            ("litres", 2, 0.1, 500),
+            ("capacity", 0, 0, 1000),
+            ("size", 1, 0.1, 5),
+            ("growth", 1, 0.1, 2),
+            ("tank_ml", 0, 0, 1000000),
+            ("dead_ml", 0, 0, 1000000),
+            ("check_percent", 0, 0, 95),
+            ("learn_min", 0.5, 0.1, 1),
+            ("learn_max", 2, 1, 3),
+            ("trend_reference", 4, 1, 12),
+        ):
+            schema[vol.Required(key, default=old.get(key, default))] = selector(
+                {"number": {"min": low, "max": high, "step": 0.1, "mode": "box"}}
+            )
+        schema[
+            vol.Required("automatic_season", default=old.get("automatic_season", False))
+        ] = cv.boolean
+        for key in ("light_source", "vpd_source"):
+            schema[vol.Optional(key, description={"suggested_value": old.get(key)})] = (
+                selector({"entity": {"domain": "sensor"}})
+            )
+        return self.async_show_form(
+            step_id="adaptive", data_schema=vol.Schema(schema), errors=errors
         )
 
     def _care_todo_list_name(self) -> str:
@@ -951,6 +1093,21 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
     ) -> ConfigFlowResult:
         """Handle sensor replacement."""
         if user_input is not None:
+            registry = er.async_get(self.hass)
+            invalid = {
+                key: "plant_source"
+                for key, _ in SENSOR_SCHEMA_FIELDS
+                if user_input.get(key)
+                and (item := registry.async_get(user_input[key]))
+                and item.platform == DOMAIN
+            }
+            if invalid:
+                return self.async_show_form(
+                    step_id="replace_sensor",
+                    data_schema=vol.Schema(_build_sensor_schema(user_input)),
+                    errors=invalid,
+                    description_placeholders={"plant_name": self.config_entry.title},
+                )
             prefilled = _merge_source_device(
                 self.hass,
                 user_input,
@@ -1188,6 +1345,9 @@ async def update_plant_options(hass: HomeAssistant, entry: PlantConfigEntry) -> 
         return
 
     plant = entry.runtime_data.plant
+    if plant.adaptive != entry.options.get("adaptive", {}):
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+        return
     new_settings = care_settings(entry.options)
     old_modes = None if plant.care_tasks is None else plant.care_tasks.modes
     modes_changed = old_modes is not None and old_modes != plant.care_modes

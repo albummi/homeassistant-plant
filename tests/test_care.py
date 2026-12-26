@@ -4017,3 +4017,57 @@ class TestSharedListSyncs:
 
         # One read for "First", during which "Second" came in: one more read
         assert list(slow_list.reads.values()) == [2]
+
+
+async def test_adaptive_prediction_without_probe(hass, plant_config_data):
+    """Adaptive fork 2026-12-25: repeated checks share one task."""
+    todo_list = await _setup_todo_list(hass)
+    plant_config_data[FLOW_PLANT_INFO][FLOW_SENSOR_MOISTURE] = None
+    entry = await _setup_plant(
+        hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID}
+    )
+    tasks = entry.runtime_data.plant.care_tasks
+    now = dt_util.utcnow()
+    for _ in range(2):
+        await tasks.async_water_predicted(dt_util.now().date(), now, estimated=True)
+        await hass.async_block_till_done()
+    assert len(_own(todo_list)) == 1
+
+
+async def test_budget_to_list_and_back(hass, plant_config_data):
+    """Adaptive fork 2026-12-26. Exercise the real event and list path across reload."""
+    todo_list = await _setup_todo_list(hass)
+    plant_config_data[FLOW_PLANT_INFO][FLOW_SENSOR_MOISTURE] = None
+    cfg = {
+        "medium": "soil",
+        "mode": "virtual",
+        "baseline": 50,
+        "growth": 1,
+        "size": 1,
+        "litres": 2,
+        "capacity": 0,
+        "light_source": "sensor.light",
+        "vpd_source": "sensor.air",
+    }
+    hass.states.async_set("sensor.air", "1", {"unit_of_measurement": "kPa"})
+    hass.states.async_set("sensor.light", "10000", {"unit_of_measurement": "lx"})
+    entry = await _setup_plant(
+        hass, plant_config_data, {FLOW_CARE_TODO: TODO_ENTITY_ID, "adaptive": cfg}
+    )
+    sensor = entry.runtime_data.plant.reserve
+    sensor.b.reserve = 75
+    sensor.b.calibrated = True
+    for _ in range(2):
+        await sensor.tick(dt_util.utcnow())
+        await hass.async_block_till_done()
+    items = _open(todo_list, CARE_WATER)
+    assert len(items) == 1
+    await _tick_off(hass, items[0])
+    await hass.async_block_till_done()
+    assert sensor.native_value == 100
+    timestamp = sensor.b.watered
+    assert timestamp > 0
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.plant.reserve.b.watered == timestamp
+    assert not _open(todo_list, CARE_WATER)

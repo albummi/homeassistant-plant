@@ -60,6 +60,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import TemperatureConverter
 
 from . import SETUP_DUMMY_SENSORS
+from .adaptive import Reserve
 from .const import (
     ATTR_CONDUCTIVITY,
     ATTR_DLI,
@@ -145,6 +146,8 @@ async def async_setup_entry(
     _LOGGER.debug(entry.data)
     plant = entry.runtime_data.plant
 
+    if plant.adaptive.get("mode", "off") != "off":
+        async_add_entities([Reserve(entry, plant)])
     if SETUP_DUMMY_SENSORS:
         sensor_entities = [
             PlantDummyMoisture(hass, entry, plant),

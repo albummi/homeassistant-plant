@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     ATTR_CARE_DONE,
     CARE_EVENT_TYPES,
+    CARE_WATER,
     DOMAIN,
 )
 from .plant_data import PlantConfigEntry
@@ -41,6 +42,7 @@ class PlantCareEvent(EventEntity):
 
     def __init__(self, entry: ConfigEntry, plant: Entity, care: str) -> None:
         self._plant = plant
+        self.care = care
         event_type = CARE_EVENT_TYPES[care]
         self._event_type = event_type
         self._attr_event_types = [event_type]
@@ -63,11 +65,31 @@ class PlantCareEvent(EventEntity):
         return dt_util.parse_datetime(self.state)
 
     @callback
-    def report(self, done: date | None = None) -> None:
+    def report(
+        self, done: date | None = None, *, water_ml=None, feedback=None, explicit=False
+    ) -> None:
         """Record one care event, given on `done` or today."""
+        if (
+            self.care == CARE_WATER
+            and self._plant.reserve is not None
+            and done in (None, dt_util.now().date())
+        ):
+            reserve = self._plant.reserve
+            if explicit or reserve.cfg["medium"] not in ("leca", "reservoir"):
+                reserve.water(water_ml, feedback)
+            elif dt_util.utcnow().timestamp() - reserve.b.watered >= 300:
+                # A wetter root zone does not establish a full tank.
+                reserve.b.uncertain = True
+                reserve.sample(dt_util.utcnow())
+                reserve.async_write_ha_state()
         if not self.enabled:
             return
         if done is None:
             done = dt_util.now().date()
-        self._trigger_event(self._event_type, {ATTR_CARE_DONE: done.isoformat()})
+        attributes = {ATTR_CARE_DONE: done.isoformat()}
+        if water_ml is not None:
+            attributes["water_ml"] = water_ml
+        if feedback is not None:
+            attributes["feedback"] = feedback
+        self._trigger_event(self._event_type, attributes)
         self.async_write_ha_state()

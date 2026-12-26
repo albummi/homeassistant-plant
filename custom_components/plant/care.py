@@ -448,27 +448,38 @@ class CareTasks:
         """Add a watering item unless one is already open; only in sensor mode."""
         await self._async_add_unless_open(CARE_WATER, dt_util.now().date())
 
-    async def async_water_predicted(self, due: date, since: datetime) -> None:
+    async def async_water_predicted(
+        self, due: date, since: datetime, *, estimated: bool = False
+    ) -> None:
         """Add a watering item due on the predicted day unless one is already open.
 
-        Only in sensor mode. An open item keeps its date, whatever a later
+        An opt-in estimate may also fill an otherwise unscheduled slot. An open item keeps its date, whatever a later
         prediction says, and a watering at or after `since` (the forecast's
         first reading) means this dry-down was already taken care of.
         """
-        await self._async_add_unless_open(CARE_WATER, due, watered_since=since)
+        await self._async_add_unless_open(
+            CARE_WATER, due, watered_since=since, estimated=estimated
+        )
 
     async def async_conductivity_low(self) -> None:
         """Add a fertilize item unless one is already open; only in sensor mode."""
         await self._async_add_unless_open(CARE_FERTILIZE, dt_util.now().date())
 
     async def _async_add_unless_open(
-        self, care: str, due: date, watered_since: datetime | None = None
+        self,
+        care: str,
+        due: date,
+        watered_since: datetime | None = None,
+        *,
+        estimated: bool = False,
     ) -> None:
-        """Add an item due on `due` unless one is open; only in sensor mode.
+        """Add an item due on `due` unless one is open or an interval takes precedence.
 
         With `watered_since`, a watering at or after it leaves nothing to add.
         """
-        if self._modes[care] != CARE_MODE_SENSOR:
+        if self._modes[care] != CARE_MODE_SENSOR and not (
+            estimated and care == CARE_WATER and self._modes[care] == CARE_MODE_NONE
+        ):
             return
         async with self._lock:
             if self._stopped:
@@ -531,7 +542,7 @@ class CareTasks:
             if open_care == care:
                 self._reported_uids.add(uid)
 
-    async def async_mark_cared(self, care: str, done: date) -> None:
+    async def async_mark_cared(self, care: str, done: date, **details) -> None:
         """Record care given on `done`: tick off its open items and plan the next.
 
         The event carries `done`; the list's completion time stays when the
@@ -546,7 +557,7 @@ class CareTasks:
                     self._remember_reported(care)
                 else:
                     self._note_list_ok()
-            self._care_events[care].report(done)
+            self._care_events[care].report(done, **details)
 
     async def _async_complete_and_plan(self, care: str, done: date) -> None:
         """Tick off the open items of one care type and plan the next from `done`."""

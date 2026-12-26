@@ -71,6 +71,9 @@
       },
       "plants_with_problem": {
         "name": "Plants with a problem"
+      },
+      "estimated_reserve": {
+        "name": "Estimated reserve"
       }
     },
     "number": {
@@ -235,6 +238,7 @@
         "title": "Select sensors",
         "description": "All sensors are optional. Sensors can also be added or changed later.",
         "data": {
+          "source_area": "Suggest room sensors (submit to review)",
           "source_device": "Fill sensors from device",
           "temperature_sensor": "Temperature sensor",
           "moisture_sensor": "Soil moisture sensor",
@@ -274,6 +278,9 @@
     },
     "abort": {
       "already_configured": "The plant summary is already set up."
+    },
+    "error": {
+      "plant_source": "Select an external sensor"
     }
   },
   "options": {
@@ -284,7 +291,8 @@
         "menu_options": {
           "plant_properties": "Plant properties",
           "replace_sensor": "Replace sensors",
-          "care_tasks": "Care tasks"
+          "care_tasks": "Care tasks",
+          "adaptive": "Water budget"
         }
       },
       "plant_properties": {
@@ -318,6 +326,7 @@
         "title": "Replace sensors",
         "description": "Replace external sensors for **{plant_name}**. Clear a field to remove that sensor.",
         "data": {
+          "source_area": "Suggest room sensors (submit to review)",
           "source_device": "Fill sensors from device",
           "temperature_sensor": "Temperature sensor",
           "moisture_sensor": "Soil moisture sensor",
@@ -348,13 +357,38 @@
           "care_todo_new": "A new Local To-do list. If a list with this name already exists, it is used. Leave this empty to use the list picked above.",
           "water_lead_days": "With a moisture sensor, the plant predicts when the soil will be dry. Once a reliable prediction is this close, the watering is added with the predicted date. Dry soil still adds it right away."
         }
+      },
+      "adaptive": {
+        "title": "Water budget",
+        "description": "Log a full refill without a quantity to initialize. Check estimates before watering.",
+        "data": {
+          "mode": "Mode",
+          "medium": "Medium",
+          "baseline": "Baseline (ml/day)",
+          "litres": "Pot or tank (l)",
+          "capacity": "Capacity (ml/l, 0 = default)",
+          "size": "Plant size multiplier",
+          "growth": "Season multiplier",
+          "light_source": "Light (lx, PPFD or DLI)",
+          "vpd_source": "VPD (kPa)",
+          "tank_ml": "LECA or reservoir tank capacity (ml, 0 = default)",
+          "dead_ml": "Inaccessible water (ml)",
+          "check_percent": "Check threshold % (0 = default)",
+          "learn_min": "Minimum learning factor",
+          "learn_max": "Maximum learning factor",
+          "trend_reference": "Expected drop in percentage points per 6 h",
+          "automatic_season": "Adjust season automatically by latitude"
+        }
       }
     },
     "error": {
       "todo_list_not_created": "The to-do list could not be created.",
       "todo_list_pick_or_create": "Pick an existing list or type a name for a new one, not both.",
       "todo_list_missing": "This to-do list does not exist.",
-      "todo_list_unsupported": "This to-do list cannot hold care items; it lacks: {missing}."
+      "todo_list_unsupported": "This to-do list cannot hold care items; it lacks: {missing}.",
+      "plant_source": "Select an external sensor",
+      "invalid_number": "Invalid number",
+      "tank_capacity": "Dead volume must be smaller than tank capacity"
     }
   },
   "services": {
@@ -383,6 +417,12 @@
         "date": {
           "name": "Date",
           "description": "The day it was done. Leave empty for today; it cannot be in the future."
+        },
+        "water_ml": {
+          "name": "Water added (ml)"
+        },
+        "feedback": {
+          "name": "Condition before watering"
         }
       }
     }
@@ -1070,6 +1110,31 @@
         "fertilize": "Fertilize",
         "repot": "Repot",
         "prune": "Prune"
+      }
+    },
+    "mode": {
+      "options": {
+        "off": "Off",
+        "sensor": "Sensor",
+        "virtual": "Virtual",
+        "hybrid": "Hybrid"
+      }
+    },
+    "medium": {
+      "options": {
+        "soil": "Soil",
+        "cactus": "Cactus",
+        "orchid": "Orchid",
+        "pon": "PON",
+        "leca": "LECA",
+        "reservoir": "Reservoir"
+      }
+    },
+    "feedback": {
+      "options": {
+        "optimal": "Optimal",
+        "too_dry": "Too dry",
+        "still_wet": "Still wet"
       }
     }
   },

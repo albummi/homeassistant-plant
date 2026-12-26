@@ -961,11 +961,43 @@ ha-card {
             ${In(s)}
         </div>
     `})(this)}
+            ${this.renderAdaptiveReserve()}
             </ha-card>
             ${void 0===this.careTasks?q:this.careTasks.renderConfirmDialog()}
             ${this._careDialogOpen?this.renderCareDialog():Z``}
             ${this._imageDialogOpen?this.renderImageDialog():Z``}
-            `}renderNextCareItem(e,t,n){return Z`
+            `}
+/* Adaptive fork 2026-12-26. Leave measured soil values and care actions untouched. */
+renderAdaptiveReserve() {
+    const id = this.stateObj?.attributes.estimated_reserve_entity
+    const sensor = id && this._hass.states[id]
+    if (!sensor || sensor.state === "unavailable") return Z``
+    const a = sensor.attributes
+    const de = (this._hass.language || "en").startsWith("de")
+    const label = de ? "Geschätzte Wasserreserve" : "Estimated water reserve"
+    const percent = Number(sensor.state)
+    const source = a.source === "sensor" ? (de ? "Bodenfühler" : "Soil probe")
+        : a.source === "estimate" ? (de ? "Schätzung" : "Estimate") : "—"
+    const check = a.check === "check" ? (de ? "Wasser prüfen" : "Check water")
+        : a.check === "ok" ? (de ? "Aktuell unauffällig" : "No check due")
+        : (de ? "Manuell prüfen" : "Inspect manually")
+    const confidence = a.confidence === "medium" ? (de ? "mittel" : "medium") : (de ? "gering" : "low")
+    return Z`
+        <section class="adaptive-reserve" style="padding:12px 16px;border-top:1px solid var(--divider-color)">
+            <div style="display:flex;justify-content:space-between;gap:8px">
+                <strong>${label}</strong>
+                <strong>${Number.isFinite(percent) ? percent + " %" : "—"}</strong>
+            </div>
+            <div>${check} · ${source}
+                ${Number.isFinite(a.days) && a.days > 0 ? (de ? " · in ca. " : " · in about ") + Math.ceil(a.days) + (de ? " Tagen" : " days") : ""}
+            </div>
+            <div style="color:var(--secondary-text-color);font-size:0.9em">
+                ${de ? "Verlässlichkeit der Schätzung" : "Estimate confidence"}: ${confidence}
+                ${Number.isFinite(a.suggested_ml) && a.suggested_ml > 0 ? " · ≈ " + a.suggested_ml + " ml" : ""}
+            </div>
+        </section>`
+}
+renderNextCareItem(e,t,n){return Z`
             <div class="next-care-item ${et(t)}">
                 <ha-icon .icon="${Qt(t)}"></ha-icon>
                 <span>${Yt(this._hass,t)}: ${e.statusText(t,n)}</span>
