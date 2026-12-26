@@ -219,7 +219,11 @@ class Reserve(SensorEntity):
         source = "estimate"
         status = "unknown"
         days = None
-        if moisture is not None:
+        # A root-zone moisture probe cannot establish the remaining tank water.
+        # Keep measured soil checks in sensor-only mode; virtual/hybrid tanks
+        # must use the tank estimate, while the original soil meter stays intact.
+        tank = self.cfg["medium"] in ("leca", "reservoir")
+        if moisture is not None and (not tank or mode == "sensor"):
             source = "sensor"
             limit = self.plant.min_moisture
             try:

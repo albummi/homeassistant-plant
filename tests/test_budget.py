@@ -322,3 +322,47 @@ async def test_hydro_options(hass, init_integration_no_sensors):
     assert sensor.extra_state_attributes["season_factor"] == round(
         seasonal_factor(dt_util.now().date(), hass.config.latitude, True), 3
     )
+
+
+
+@pytest.mark.parametrize("medium", ["leca", "reservoir"])
+async def test_tank_check_not_masked_by_soil_probe(hass, init_integration, medium):
+    """A wet root zone is not proof that usable tank water remains."""
+    entry = init_integration
+    cfg = CFG | {
+        "medium": medium,
+        "mode": "hybrid",
+        "tank_ml": 600,
+        "dead_ml": 100,
+        "vpd_source": "sensor.adaptive_vpd",
+        "light_source": "sensor.adaptive_light",
+    }
+    hass.states.async_set(
+        "sensor.adaptive_vpd", "1", {"unit_of_measurement": "kPa"}
+    )
+    hass.states.async_set(
+        "sensor.adaptive_light", "10000", {"unit_of_measurement": "lx"}
+    )
+    hass.config_entries.async_update_entry(entry, options={"adaptive": cfg})
+    await hass.async_block_till_done()
+    plant = entry.runtime_data.plant
+    sensor = plant.reserve
+    moisture = entry.data[FLOW_PLANT_INFO][FLOW_SENSOR_MOISTURE]
+    hass.states.async_set(moisture, "70", {"unit_of_measurement": "%"})
+    await hass.async_block_till_done()
+    sensor.water(None, None)
+    sensor.b.reserve = 10
+    await sensor.tick(dt_util.utcnow())
+    assert sensor.extra_state_attributes["source"] == "estimate"
+    assert sensor.extra_state_attributes["check"] == "check"
+    assert sensor.extra_state_attributes["days"] == 0
+    assert sensor.extra_state_attributes["estimated_tank_ml"] == 110
+
+    hass.config_entries.async_update_entry(
+        entry, options={"adaptive": cfg | {"mode": "sensor"}}
+    )
+    await hass.async_block_till_done()
+    sensor = entry.runtime_data.plant.reserve
+    await sensor.tick(dt_util.utcnow())
+    assert sensor.extra_state_attributes["source"] == "sensor"
+    assert sensor.extra_state_attributes["check"] == "ok"

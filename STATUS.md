@@ -95,3 +95,16 @@ entries default to off. Follow [installation, upgrade and rollback](docs/adaptiv
   for this replacement integration. The specification requires preserving plant.
 - Documentation-only updates also trigger a new run. See the latest PR checks
   for the recorded head. Keep both drafts pending independent review.
+
+## 2026-12-26 · Beta stabilization review
+
+- Identified a tank-specific check bug: a wet soil probe could suppress a low-tank
+  warning. Separate the estimated tank check in virtual/hybrid mode from the
+  measured soil check; sensor-only and upstream soil behavior remain unchanged.
+- Added regression coverage for both LECA and reservoir with a healthy wet probe
+  and a low tank, and for switching back to measured sensor-only mode.
+- Set fork beta candidate manifest version to 2026.12.3b1 and document the manual
+  installation path. No tag or release published. No merge performed.
+- New tests and full CI/HACS must pass on this candidate's exact head. They have
+  not been executed at the time of this commit. Real hardware verification is
+  reserved for the maintainer's opt-in beta test; do not imply field validation.

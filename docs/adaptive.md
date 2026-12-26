@@ -2,6 +2,8 @@
 
 ## Install or upgrade
 
+The initial test candidate identifies itself as version `2026.12.3b1`. No
+release or tag is required for the manual test installation described below.
 Back up Home Assistant including .storage. From the reviewed fork revision copy
 custom_components/plant into config/custom_components/plant, replacing the whole
 directory while HA is stopped. Restart and add Plant Monitor, or keep existing
@@ -12,9 +14,14 @@ HACS may otherwise overwrite a manual test installation on update.
 Under Settings → Devices & services → Plant Monitor → Configure → Water budget
 choose a mode. Off preserves existing behavior. Sensor requires a healthy moisture
 reading for check status. Virtual estimates checks without a probe. Hybrid also
-learns from probe trends. In every mode a healthy moisture reading takes priority
-for check status against the plant's existing minimum. Measured forecasts remain
-on the existing next watering entity. The new percentage always describes a model.
+learns from probe trends. A healthy moisture reading takes priority for soil
+checks against the plant's existing minimum. In virtual or hybrid LECA and
+reservoir profiles, the adaptive check concerns usable tank water and must
+remain based on the separate tank estimate: even wet substrate can coexist
+with an empty reservoir. The original measured soil reading and its warnings
+remain unchanged. Sensor-only mode reports the soil check. Measured forecasts
+remain on the existing next watering entity. The new percentage always describes
+a model.
 
 Set pot volume in litres (tank volume for reservoir), available capacity in ml/l
 or zero for the preset, nominal demand in ml/day, plant size relative to that
