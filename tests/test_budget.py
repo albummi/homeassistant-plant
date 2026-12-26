@@ -324,7 +324,6 @@ async def test_hydro_options(hass, init_integration_no_sensors):
     )
 
 
-
 @pytest.mark.parametrize("medium", ["leca", "reservoir"])
 async def test_tank_check_not_masked_by_soil_probe(hass, init_integration, medium):
     """A wet root zone is not proof that usable tank water remains."""
@@ -337,9 +336,7 @@ async def test_tank_check_not_masked_by_soil_probe(hass, init_integration, mediu
         "vpd_source": "sensor.adaptive_vpd",
         "light_source": "sensor.adaptive_light",
     }
-    hass.states.async_set(
-        "sensor.adaptive_vpd", "1", {"unit_of_measurement": "kPa"}
-    )
+    hass.states.async_set("sensor.adaptive_vpd", "1", {"unit_of_measurement": "kPa"})
     hass.states.async_set(
         "sensor.adaptive_light", "10000", {"unit_of_measurement": "lx"}
     )
