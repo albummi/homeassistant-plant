@@ -275,6 +275,9 @@
     },
     "abort": {
       "already_configured": "The plant summary is already set up."
+    },
+    "error": {
+      "plant_source": "Select an external sensor"
     }
   },
   "options": {
@@ -356,7 +359,8 @@
       "todo_list_not_created": "The to-do list could not be created.",
       "todo_list_pick_or_create": "Pick an existing list or type a name for a new one, not both.",
       "todo_list_missing": "This to-do list does not exist.",
-      "todo_list_unsupported": "This to-do list cannot hold care items; it lacks: {missing}."
+      "todo_list_unsupported": "This to-do list cannot hold care items; it lacks: {missing}.",
+      "plant_source": "Select an external sensor"
     }
   },
   "services": {

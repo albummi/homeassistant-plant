@@ -17,4 +17,6 @@ Used uv pip install habluetooth==7.1.2 per HA package_constraints.txt.
 - black . --check --fast and ruff check . passed.
 - HA 2026.12 requires registered areas. The test now creates Office in the HA registry before assigning entities.
 - Remote lint and hassfest passed. HA latest and beta had the same Bluetooth fixture error. Re-run all jobs using HA package constraints.
-- HACS failed on missing repository topics. Setting home-assistant, hacs and plants returned HTTP 403. Independent review pending.
+- 2026-12-26 recheck: topics restored. All six GitHub checks including HACS passed on aba11c7 (PR 1) and 316def4 (PR 2).
+- Review found stale room suggestions after switching areas and potential plant output loops. Replaced automatic fills, retained manual edits and rejected plant entities in both forms.
+- pytest tests/test_config_flow.py tests/test_room.py -q --tb=short passed 63 tests on HA 2026.10.4. Setup and options tests exercise device area inheritance, switching, overrides and loop rejection. Independent review remains required.

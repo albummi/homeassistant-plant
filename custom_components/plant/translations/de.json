@@ -275,6 +275,9 @@
     },
     "abort": {
       "already_configured": "Die Pflanzenübersicht ist bereits eingerichtet."
+    },
+    "error": {
+      "plant_source": "Externen Sensor wählen"
     }
   },
   "options": {
@@ -356,7 +359,8 @@
       "todo_list_not_created": "Die To-do-Liste konnte nicht angelegt werden.",
       "todo_list_pick_or_create": "Wähle eine vorhandene Liste oder gib einen Namen für eine neue ein, nicht beides.",
       "todo_list_missing": "Diese To-do-Liste existiert nicht.",
-      "todo_list_unsupported": "Diese To-do-Liste kann keine Pflegeeinträge aufnehmen; es fehlt: {missing}."
+      "todo_list_unsupported": "Diese To-do-Liste kann keine Pflegeeinträge aufnehmen; es fehlt: {missing}.",
+      "plant_source": "Externen Sensor wählen"
     }
   },
   "services": {
